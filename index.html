@@ -31,15 +31,34 @@
     background-color:var(--paper); background-image:var(--dots); background-size:15px 15px}
   ::selection{background:var(--brown); color:var(--paper)}
   a{color:inherit}
+  /* every clickable thing shows the finger pointer */
+  a[href], button, [role="button"], .btn, .tile, .quick-nav a, .back-link,
+  .hero-photo, .photo, .detail-visual, .stills figure, .zoomable, .tile-zoom,
+  .lightbox{cursor:pointer}
+  .tile *, .photo *, .btn *, .quick-nav a *, .back-link *{cursor:pointer}
+  .lb-figure, .lb-figure img{cursor:default}
+  /* Hover lift must not slide the element out from under the cursor:
+     photos rise 13px and tiles shift up-left on hover, so a cursor
+     entering from the bottom/right edge was left behind, hover dropped,
+     the element fell back and lifted again — the finger pointer only
+     flashed. While hovered, an invisible ::after extends the hit area
+     past the escape edges by more than the lift distance, so hover
+     (and the pointer) holds steady until the cursor truly leaves. */
+  .btn{position:relative}
+  @media(hover:hover){
+    .photo:hover::after{content:""; position:absolute; inset:-2px -4px -24px}
+    .tile:hover::after{content:""; position:absolute; inset:0 -8px -10px 0}
+    .btn:hover::after{content:""; position:absolute; inset:0 -5px -5px 0}
+  }
   img,svg{display:block; max-width:100%}
   .wrap{width:100%; max-width:780px; margin:0 auto; padding:0 20px}
   @media(min-width:900px){ .wrap{max-width:860px; padding:0 32px} }
 
-  /* scroll-in: panels pop in one after another */
+  /* scroll-in: panels ease in slowly, one after another */
   .reveal{opacity:1}
-  .reveal.in{animation:panelIn .7s cubic-bezier(.22,1.25,.36,1) both}
-  .reveal.d1.in{animation-delay:.09s}.reveal.d2.in{animation-delay:.18s}
-  @keyframes panelIn{from{opacity:.1; transform:translateY(18px) scale(.985)} to{opacity:1; transform:none}}
+  .reveal.in{animation:panelIn .95s cubic-bezier(.33,1,.68,1) both}
+  .reveal.d1.in{animation-delay:.10s}.reveal.d2.in{animation-delay:.20s}
+  @keyframes panelIn{from{opacity:.35; transform:translateY(12px)} to{opacity:1; transform:none}}
   @keyframes bubblePop{0%{transform:scale(.6) rotate(-8deg); opacity:0} 60%{transform:scale(1.08) rotate(-2deg); opacity:1} 100%{transform:scale(1) rotate(-3deg); opacity:1}}
   @keyframes bob{0%,100%{transform:translateY(0) rotate(-3deg)} 50%{transform:translateY(-4px) rotate(-2deg)}}
   @media(prefers-reduced-motion:reduce){ html{scroll-behavior:auto} .reveal.in{animation:none} *{animation:none !important; transition:none !important} }
@@ -146,8 +165,8 @@
   }
 
   /* clickable photos + lightbox */
-  .zoomable{cursor:zoom-in; position:relative}
-  .tile-zoom{position:absolute; top:56px; right:12px; z-index:4; width:36px; height:36px; border:2px solid var(--ink); border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--ink); background:#fff; box-shadow:2px 2px 0 var(--ink); cursor:zoom-in}
+  .zoomable{cursor:pointer; position:relative}
+  .tile-zoom{position:absolute; top:56px; right:12px; z-index:4; width:36px; height:36px; border:2px solid var(--ink); border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--ink); background:#fff; box-shadow:2px 2px 0 var(--ink); cursor:pointer}
   .tile-zoom svg{width:17px; height:17px}
   .lightbox{position:fixed; inset:0; z-index:999; background:rgba(20,14,8,.95); display:flex; align-items:center; justify-content:center; padding:18px 14px calc(18px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)))}
   .lightbox[hidden]{display:none}
