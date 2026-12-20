@@ -391,7 +391,22 @@
      Sits above the catalogue and sticks while the tiles scroll under
      it, so the glass visibly softens the manga panels passing below.
      The selected segment is one sliding ink pill. */
-  .seg{position:sticky; top:14px; z-index:40; display:inline-flex; align-items:stretch;
+  /* Sticky alone proved unreliable for this row: in the owner's actual
+     preview panel (half-width, shell-scrolled) it scrolled away even
+     though it stuck in a full desktop window — an ancestor overflow /
+     shell scroll container can silently disable sticky. So JS below
+     pins the row with position:fixed while the catalogue scrolls under
+     it, parks it at the catalogue's end so it leaves with the section
+     instead of covering the photo wall, and restores it in flow above
+     the catalogue. Sticky stays only as the no-JS fallback. The slot
+     holds the row's place in flow while it is pinned/parked so the
+     tiles never jump; its -2px bottom margin cancels the row's 2px
+     top margin so inserting it changes nothing. */
+  .seg-slot{height:0; margin-bottom:-2px}
+  .seg.seg-pinned{position:fixed; margin-top:0}
+  .seg.seg-parked{position:absolute; margin-top:0}
+  .seg{position:-webkit-sticky; position:sticky; top:14px; z-index:40;
+    display:flex; width:fit-content; max-width:100%; align-items:stretch;
     margin-top:2px; padding:4px; border:2.5px solid var(--ink); border-radius:999px;
     background:var(--glass); -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur);
     box-shadow:3.5px 3.5px 0 rgba(33,26,19,.9)}
@@ -486,7 +501,7 @@
     </div>
 
 
-    <div class="seg reveal" role="group" aria-label="作品分類">
+    <div class="seg" role="group" aria-label="作品分類">
       <span class="seg-pill" aria-hidden="true"></span>
       <button type="button" data-filter="all" aria-pressed="true">全部</button>
       <button type="button" data-filter="short" aria-pressed="false">短片</button>
@@ -620,7 +635,7 @@
     <div class="sec-head">
       <div class="sec-main">
         <span class="chapter reveal">第三話</span>
-        <h2 class="title reveal" id="filmo-title">演出<em>經歷</em></h2>
+        <h2 class="title reveal" id="filmo-title">完整演出<em>經歷</em></h2>
       </div>
     </div>
 
@@ -942,11 +957,84 @@
         }
       });
     }
+    var worksSec = document.getElementById('works');
+
+    /* Pin the filter row while the catalogue scrolls under it.
+       position:sticky alone scrolled away in the owner's preview
+       panel, so this does not rely on it: once the row's natural spot
+       (the slot) reaches 14px from the top, the row goes position:fixed
+       there and follows; near the catalogue's end it parks absolutely
+       at the section's bottom edge and scrolls away with it, so it
+       never covers the photo wall; above the catalogue it sits back
+       in flow. The slot keeps its height reserved while pinned/parked
+       so the tiles don't jump. Rects are viewport-relative, so this
+       works whatever element the shell actually scrolls. */
+    var segSlot = document.createElement('div');
+    segSlot.className = 'seg-slot';
+    segSlot.setAttribute('aria-hidden', 'true');
+    seg.parentNode.insertBefore(segSlot, seg);
+    var segState = 'flow';
+    function setSegState(state, left, top){
+      if(state !== segState){
+        segState = state;
+        seg.classList.toggle('seg-pinned', state === 'pinned');
+        seg.classList.toggle('seg-parked', state === 'parked');
+        segSlot.style.height = (state === 'flow') ? '' : seg.offsetHeight + 'px';
+        if(state === 'flow'){ seg.style.left = ''; seg.style.top = ''; }
+        /* width stays fit-content from the stylesheet, pinned or not */
+      }
+      if(state !== 'flow'){
+        seg.style.left = left + 'px';
+        seg.style.top = top + 'px';
+      }
+    }
+    function updateSegPin(){
+      if(!worksSec || home.style.display === 'none' || seg.offsetWidth === 0){
+        setSegState('flow');
+        return;
+      }
+      var slotRect = segSlot.getBoundingClientRect();
+      var worksRect = worksSec.getBoundingClientRect();
+      var segH = seg.offsetHeight;
+      var pinTop = 14;
+      if(slotRect.top > pinTop){
+        setSegState('flow');
+      } else if(worksRect.bottom - 10 - segH >= pinTop){
+        setSegState('pinned', slotRect.left, pinTop);
+      } else {
+        /* park at the catalogue's bottom edge (section padding-bottom
+           is 10px) and let it scroll away with the section */
+        setSegState('parked', slotRect.left - worksRect.left,
+          worksSec.offsetHeight - 10 - segH);
+      }
+    }
+    /* capture + passive: hear scrolls from window or any inner
+       container the shell uses; run synchronously so the row never
+       lags a frame behind the scroll */
+    document.addEventListener('scroll', updateSegPin, { passive: true, capture: true });
+    window.addEventListener('resize', function(){
+      setSegState('flow');
+      updateSegPin();
+    });
+    window.addEventListener('hashchange', function(){ setTimeout(updateSegPin, 60); });
+    window.addEventListener('load', updateSegPin);
+    updateSegPin();
+
     segBtns.forEach(function(btn){
       btn.addEventListener('click', function(){
         segBtns.forEach(function(b){ b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
         moveSegPill(btn);
         applyFilter(btn.getAttribute('data-filter'));
+        updateSegPin();
+        /* Filtering shrinks the catalogue (MV is a single tile), so from
+           mid-catalogue the works would vanish above the viewport.
+           Glide back to the head of the catalogue — 第一話 title with
+           the filter row under it in flow, clear of its sticky spot.
+           The section's scroll-margin-top keeps the title uncovered. */
+        if(worksSec){
+          var calmScroll = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          worksSec.scrollIntoView({ behavior: calmScroll ? 'auto' : 'smooth', block: 'start' });
+        }
       });
     });
     function placeSegPill(){
